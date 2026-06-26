@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>下午茶訂購與外送費分帳計算機</title>
+  <!-- FontAwesome CDN for premium icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Background decorative glowing blobs -->
+  <div style="position: absolute; width: 300px; height: 300px; background: var(--primary-glow); filter: blur(100px); border-radius: 50%; top: 10%; left: 5%; z-index: -1; pointer-events: none;"></div>
+  <div style="position: absolute; width: 350px; height: 350px; background: var(--secondary-glow); filter: blur(120px); border-radius: 50%; bottom: 15%; right: 5%; z-index: -1; pointer-events: none;"></div>
+
+  <header>
+    <div class="logo-container">
+      <span class="logo-icon">🧋</span>
+      <h1>下午茶訂購與外送費分帳計算機</h1>
+    </div>
+    <p>輕鬆點購下午茶，智慧分攤外送費！資料自動儲存，不怕重新整理。</p>
+    
+    <!-- Firebase 同步狀態與控制區 -->
+    <div class="firebase-status-panel" style="margin-top: 1rem; display: flex; gap: 0.8rem; align-items: center; justify-content: center; flex-wrap: wrap;">
+      <div id="firebase-status-badge" style="display: flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 0.45rem 0.9rem; border-radius: 20px; font-size: 0.85rem;">
+        <span id="firebase-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; display: inline-block; transition: background-color 0.3s ease;"></span>
+        <span id="firebase-status-text">離線點餐模式</span>
+      </div>
+      <button id="firebase-setup-btn" class="clear-btn" style="padding: 0.45rem 0.9rem; border-radius: 20px; font-size: 0.8rem; border-color: var(--secondary-accent); color: var(--secondary-accent);">
+        <i class="fa-solid fa-cloud"></i> 👥 多人即時同步設定
+      </button>
+      <button id="firebase-share-btn" class="clear-btn" style="padding: 0.45rem 0.9rem; border-radius: 20px; font-size: 0.8rem; border-color: var(--primary-accent); color: var(--primary-accent); display: none;">
+        <i class="fa-solid fa-share-nodes"></i> 📋 複製分享連結
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Orderer Setting & Menu -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+      <!-- 1. 訂購人設定區 -->
+      <section class="glass-panel">
+        <h2 class="section-title" style="margin-bottom: 1rem; border-bottom: none; padding-bottom: 0;">
+          <i class="fa-solid fa-user-pen"></i> 1. 設定目前訂購人
+        </h2>
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+          <div class="input-container" style="flex: 1; min-width: 250px;">
+            <span class="currency-symbol" style="left: 0.8rem; top: 50%; transform: translateY(-50%);"><i class="fa-solid fa-user"></i></span>
+            <input type="text" id="current-orderer-name" class="delivery-fee-input" style="padding-left: 2.2rem; font-size: 1rem;" placeholder="請輸入訂購人姓名（例如：小明、Chris）" maxlength="12">
+          </div>
+          <div id="active-orderer-badge" style="display: none; align-items: center; gap: 0.5rem; background: rgba(255, 107, 157, 0.15); border: 1px solid var(--primary-accent); padding: 0.55rem 1rem; border-radius: 12px;">
+            <span style="font-size: 0.85rem; color: var(--primary-accent); font-weight: 600;">正在點購：</span>
+            <strong id="active-name-display" style="color: #fff;"></strong>
+          </div>
+        </div>
+        <div id="quick-names-section" style="margin-top: 0.8rem; display: none;">
+          <span class="option-label" style="display: inline-block; margin-right: 0.5rem; margin-bottom: 0;">快速選擇已有點購人：</span>
+          <div id="quick-names-list" style="display: inline-flex; flex-wrap: wrap; gap: 0.4rem; vertical-align: middle;">
+            <!-- 快速切換晶片 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 飲料菜單 -->
+      <section class="glass-panel">
+        <h2 class="section-title">
+          <i class="fa-solid fa-utensils"></i> 2. 選擇飲料與客製化
+        </h2>
+        <div class="menu-grid" id="menu-grid">
+          <!-- 飲料卡片會由 JS 動態渲染 -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Shopping Cart & Split Bill -->
+    <div class="right-panel">
+      <!-- 購物車 -->
+      <section class="glass-panel">
+        <div class="cart-header">
+          <h2 class="section-title">
+            <i class="fa-solid fa-cart-shopping"></i> 購物車訂單
+          </h2>
+          <button class="clear-btn" id="clear-cart-btn">
+            <i class="fa-solid fa-trash-can"></i> 清除全部
+          </button>
+        </div>
+        
+        <div class="cart-list" id="cart-list">
+          <!-- 購物車項目將由 JS 動態渲染 -->
+        </div>
+      </section>
+
+      <!-- 外送與分帳 -->
+      <section class="glass-panel">
+        <h2 class="section-title">
+          <i class="fa-solid fa-calculator"></i> 外送分帳計算
+        </h2>
+        
+        <div class="split-form-group">
+          <label class="option-label" style="font-size: 0.9rem; margin-bottom: 0.5rem;" for="delivery-fee">
+            請輸入總外送服務費
+          </label>
+          <div class="input-container">
+            <span class="currency-symbol">$</span>
+            <input type="number" id="delivery-fee" class="delivery-fee-input" placeholder="0" min="0" value="0">
+          </div>
+        </div>
+
+        <div class="summary-stats">
+          <div class="stat-box">
+            <div class="option-label">總訂購人數</div>
+            <div class="stat-val" id="total-people-count">0 人</div>
+          </div>
+          <div class="stat-box">
+            <div class="option-label">每人平均外送費</div>
+            <div class="stat-val" id="avg-delivery-fee">$0</div>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>訂購人</th>
+                <th>飲料細項</th>
+                <th>飲料費</th>
+                <th>外送費</th>
+                <th>應付總計</th>
+              </tr>
+            </thead>
+            <tbody id="split-table-body">
+              <!-- 分帳明細將由 JS 動態渲染 -->
+            </tbody>
+          </table>
+        </div>
+        
+        <!-- 匯出與複製功能按鈕 -->
+        <div style="display: flex; gap: 0.8rem; margin-top: 1.2rem; justify-content: flex-end; flex-wrap: wrap;">
+          <button class="clear-btn" id="export-text-btn" style="border-color: var(--secondary-accent); color: var(--secondary-accent); display: flex; align-items: center; gap: 0.4rem; padding: 0.65rem 1rem; border-radius: 10px;">
+            <i class="fa-solid fa-copy"></i> 複製 LINE 文字摘要
+          </button>
+          <button class="add-btn" id="export-csv-btn" style="margin-top: 0; width: auto; padding: 0.65rem 1.2rem; border-radius: 10px; box-shadow: 0 4px 15px rgba(76, 201, 240, 0.25);">
+            <i class="fa-solid fa-file-csv"></i> 匯出 CSV 檔 (Excel)
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Bobatime Afternoon Tea Calculator. Built with ❤️ for premium splitting experience.</p>
+  </footer>
+
+  <!-- Firebase 設定 Modal -->
+  <div class="modal-overlay" id="firebase-modal">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-cloud-bolt"></i> Firebase 即時同步設定</h3>
+      </div>
+      <div class="modal-drink-summary" style="font-size: 0.85rem; border-left-color: var(--primary-accent); margin-bottom: 1.2rem; line-height: 1.4; text-align: left;">
+        啟用多人即時同步後，您可以將網頁網址分享給同事，大家就能<strong>同時在線上填寫訂單與平攤外送費</strong>！
+      </div>
+      <div class="modal-body" style="text-align: left;">
+        <div style="margin-bottom: 0.8rem;">
+          <label style="font-size: 0.8rem; margin-bottom: 0.3rem; font-weight: 600; display: block;" for="fb-db-url">Realtime Database 網址 (必填)</label>
+          <input type="text" id="fb-db-url" class="name-input" style="margin-bottom: 0;" placeholder="https://your-project-default-rtdb.firebaseio.com/">
+        </div>
+        <div style="margin-bottom: 0.8rem;">
+          <label style="font-size: 0.8rem; margin-bottom: 0.3rem; font-weight: 600; display: block;" for="fb-api-key">API Key (必填)</label>
+          <input type="text" id="fb-api-key" class="name-input" style="margin-bottom: 0;" placeholder="AIzaSy...">
+        </div>
+        <div style="margin-bottom: 1.2rem;">
+          <label style="font-size: 0.8rem; margin-bottom: 0.3rem; font-weight: 600; display: block;" for="fb-project-id">Project ID (必填)</label>
+          <input type="text" id="fb-project-id" class="name-input" style="margin-bottom: 0;" placeholder="your-project-id">
+        </div>
+        
+        <p style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 1.2rem; line-height: 1.4;">
+          ⚠️ <strong>設定說明</strong>：請確保您的 Realtime Database 安全規則（Rules）設為公開讀寫，否則同步會失敗：<br>
+          <code style="background: rgba(0,0,0,0.3); padding: 0.2rem; border-radius: 4px; display: block; margin-top: 0.2rem; font-size: 0.7rem; font-family: monospace;">{ ".read": true, ".write": true }</code>
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-cancel" id="fb-disable-btn" style="border-color: var(--danger-color); color: var(--danger-color); margin-right: auto; display: none;">停用同步</button>
+        <button class="modal-btn modal-btn-cancel" id="fb-cancel-btn">取消</button>
+        <button class="modal-btn modal-btn-confirm" id="fb-save-btn">儲存並連線</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase App (the core Firebase SDK) in compat mode -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <!-- Firebase Realtime Database in compat mode -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
